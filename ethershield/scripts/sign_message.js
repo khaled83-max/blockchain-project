@@ -8,16 +8,28 @@
  * 3. Or run in Remix Console: `loadScript("scripts/sign_message.js")`
  * 
  * Generates EIP-712 signatures for VulnerableSigVault and FixedSigVault testing.
+ * 
+ * CONFIGURATION: Set environment variables or create .env file:
+ *   PRIVATE_KEY=0x...        # Private key for signing (Anvil default: 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80)
+ *   VAULT_ADDRESS=0x...      # Deployed vault contract address
+ *   CHAIN_ID=31337           # Chain ID (Anvil default: 31337)
  */
 
 const { ethers } = require("ethers");
+require("dotenv").config();
 
 // ============================================================
-// CONFIGURATION - Update these for your test
+// CONFIGURATION - Set via environment variables
 // ============================================================
-const PRIVATE_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"; // Anvil account-0
-const VAULT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3"; // Deployed vault address
-const CHAIN_ID = 31337; // Anvil default
+const PRIVATE_KEY = process.env.PRIVATE_KEY || "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+const VAULT_ADDRESS = process.env.VAULT_ADDRESS || "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+const CHAIN_ID = parseInt(process.env.CHAIN_ID || "31337", 10);
+
+// Validate private key format
+if (!PRIVATE_KEY.startsWith("0x") || PRIVATE_KEY.length !== 66) {
+    console.error("❌ Invalid PRIVATE_KEY format. Must be 66 chars (0x + 64 hex chars)");
+    process.exit(1);
+}
 
 // ============================================================
 // VULNERABLE VAULT SIGNATURE (No replay protection)
@@ -102,6 +114,8 @@ async function signFixedWithdraw(to, amount, nonce, deadline) {
 async function main() {
     console.log("🔐 ETHERSHIELD - Signature Generation Demo");
     console.log("==========================================\n");
+    console.log("Config: CHAIN_ID=" + CHAIN_ID + ", VAULT=" + VAULT_ADDRESS);
+    console.log("");
     
     // Example: Withdraw 3 ETH to account-1
     const to = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // Anvil account-1

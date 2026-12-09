@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+artifacts/
+cache/
+.deps/
+out/
+build/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Coverage
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+
+# Remix
+.remix/
+
+# Slither
+slither-*.json
