@@ -1,0 +1,40 @@
+{
+  "name": "ethershield",
+  "version": "1.0.0",
+  "description": "Ethereum Smart Contract Security & Exploitation Lab for Remix IDE",
+  "main": "index.js",
+  "scripts": {
+    "remixd": "remixd -s . --remix-ide https://app.remix.live",
+    "remixd:verbose": "remixd -s . --remix-ide https://remix.ethereum.org --verbose",
+    "slither:vuln": "slither contracts/vulnerable/ --json -o slither-vuln.json",
+    "slither:fixed": "slither contracts/fixed/ --json -o slither-fixed.json",
+    "slither:all": "npm run slither:vuln && npm run slither:fixed",
+    "slither:ci": "slither contracts/vulnerable/ contracts/fixed/ --fail-on high --filter-results \"high,medium\"",
+    "test:remix": "echo 'Run tests in Remix IDE: Solidity Unit Testing plugin'",
+    "clean": "rm -f slither-*.json"
+  },
+  "keywords": [
+    "ethereum",
+    "solidity",
+    "security",
+    "smart-contracts",
+    "remix",
+    "reentrancy",
+    "access-control",
+    "tx-origin",
+    "signature-replay",
+    "front-running",
+    "dos",
+    "audit",
+    "slither"
+  ],
+  "author": "ETHERSHIELD Lab",
+  "license": "MIT",
+  "devDependencies": {
+    "@remix-project/remixd": "^0.6.0",
+    "ethers": "^6.11.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

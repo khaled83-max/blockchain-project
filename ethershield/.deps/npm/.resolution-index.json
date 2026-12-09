@@ -1,0 +1,34 @@
+{
+  "contracts/attackers/TxOriginPhisher.sol": {
+    "__sources__": {
+      "contracts/attackers/TxOriginPhisher.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\ninterface IVulnerableWallet {\n    function executeTransfer(address to, uint256 amount) external;\n    function deposit() external payable;\n}\n\n/**\n * @title TxOriginPhisher\n * @dev Malicious contract that exploits tx.origin vulnerability\n * When owner calls this contract, it uses tx.origin (owner) to\n * authorize transfers from the vulnerable wallet.\n */\ncontract TxOriginPhisher {\n    IVulnerableWallet public target;\n\n    constructor(address _target) {\n        target = IVulnerableWallet(_target);\n    }\n\n    // Bait function - owner calls this thinking it's harmless\n    function claimAirdrop() external {\n        // VULNERABILITY: tx.origin == owner, so this succeeds\n        target.executeTransfer(address(this), address(target).balance);\n    }\n\n    function getBalance() external view returns (uint256) {\n        return address(this).balance;\n    }\n\n    function withdraw() external {\n        payable(msg.sender).transfer(address(this).balance);\n    }\n}",
+        "file": "contracts/attackers/TxOriginPhisher.sol"
+      }
+    }
+  },
+  "contracts/vulnerable/VulnerableAuction.sol": {
+    "__sources__": {
+      "contracts/vulnerable/VulnerableAuction.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\n/**\n * @title VulnerableAuction\n * @dev DENIAL OF SERVICE (PUSH PAYMENT) VULNERABILITY\n * Refunding the previous highest bidder via push payment can fail\n * if the bidder is a contract that reverts on receive(), blocking\n * all future bids.\n */\ncontract VulnerableAuction {\n    address public owner;\n    address public highestBidder;\n    uint256 public highestBid;\n    bool public ended;\n\n    constructor() {\n        owner = msg.sender;\n    }\n\n    function bid() external payable {\n        require(!ended, \"Auction ended\");\n        require(msg.value > highestBid, \"Bid too low\");\n\n        // VULNERABILITY: Push payment to previous bidder can fail\n        if (highestBidder != address(0)) {\n            payable(highestBidder).transfer(highestBid);\n        }\n\n        highestBidder = msg.sender;\n        highestBid = msg.value;\n    }\n\n    function endAuction() external {\n        require(msg.sender == owner, \"Not owner\");\n        require(!ended, \"Already ended\");\n        ended = true;\n    }\n\n    function withdraw() external {\n        require(ended, \"Auction not ended\");\n        require(msg.sender == highestBidder, \"Not winner\");\n        payable(msg.sender).transfer(highestBid);\n    }\n\n    function getBalance() external view returns (uint256) {\n        return address(this).balance;\n    }\n}",
+        "file": "contracts/vulnerable/VulnerableAuction.sol"
+      }
+    }
+  },
+  "contracts/vulnerable/VulnerableSigVault.sol": {
+    "__sources__": {
+      "contracts/vulnerable/VulnerableSigVault.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\n/**\n * @title VulnerableSigVault\n * @dev SIGNATURE REPLAY VULNERABILITY\n * Missing nonce and chainId in signed message allows signatures\n * to be replayed across transactions and chains.\n */\ncontract VulnerableSigVault {\n    address public owner;\n    mapping(bytes32 => bool) public usedNonces;\n\n    constructor() {\n        owner = msg.sender;\n    }\n\n    function deposit() external payable {}\n\n    // VULNERABILITY: No nonce, no chainId, no deadline in signed message\n    function withdrawWithSig(address to, uint256 amount, bytes calldata signature) external {\n        bytes32 messageHash = keccak256(abi.encodePacked(to, amount));\n        bytes32 ethSignedMessageHash = keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", messageHash));\n        address signer = ecrecover(ethSignedMessageHash, signature[64], bytes32(signature[0:32]), bytes32(signature[32:64]));\n        \n        require(signer == owner, \"Invalid signature\");\n        // VULNERABILITY: No replay protection - same signature works multiple times\n        payable(to).transfer(amount);\n    }\n\n    function getBalance() external view returns (uint256) {\n        return address(this).balance;\n    }\n}",
+        "file": "contracts/vulnerable/VulnerableSigVault.sol"
+      }
+    }
+  },
+  "contracts/vulnerable/VulnerableVault.sol": {
+    "__sources__": {
+      "contracts/vulnerable/VulnerableVault.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\n/**\n * @title VulnerableVault\n * @dev REENTRANCY VULNERABILITY\n * The withdraw() function sends ETH before updating the balance,\n * allowing a malicious contract to re-enter and drain the vault.\n */\ncontract VulnerableVault {\n    mapping(address => uint256) public balances;\n\n    function deposit() external payable {\n        balances[msg.sender] += msg.value;\n    }\n\n    function withdraw(uint256 amount) external {\n        require(balances[msg.sender] >= amount, \"Insufficient balance\");\n\n        // VULNERABILITY: External call BEFORE state update\n        (bool sent, ) = msg.sender.call{value: amount}(\"\");\n        require(sent, \"Transfer failed\");\n\n        // State update AFTER external call - too late!\n        balances[msg.sender] -= amount;\n    }\n\n    function getBalance() external view returns (uint256) {\n        return address(this).balance;\n    }\n}",
+        "file": "contracts/vulnerable/VulnerableVault.sol"
+      }
+    }
+  }
+}
