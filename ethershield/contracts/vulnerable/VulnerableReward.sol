@@ -35,4 +35,7 @@ contract VulnerableReward {
     function getContractBalance() external view returns (uint256) {
         return address(this).balance;
     }
+
+    // Allows the treasury to be funded so claimed rewards can actually be paid
+    receive() external payable {}
 }

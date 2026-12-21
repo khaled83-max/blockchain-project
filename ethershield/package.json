@@ -4,6 +4,10 @@
   "description": "Ethereum Smart Contract Security & Exploitation Lab for Remix IDE",
   "main": "index.js",
   "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "demo": "hardhat run scripts/demo.js --network localhost",
     "remixd": "remixd -s . --remix-ide https://app.remix.live",
     "remixd:verbose": "remixd -s . --remix-ide https://remix.ethereum.org --verbose",
     "sign:message": "node scripts/sign_message.js",
@@ -11,7 +15,8 @@
     "slither:fixed": "slither contracts/fixed/ --json -o slither-fixed.json",
     "slither:all": "npm run slither:vuln && npm run slither:fixed",
     "slither:ci": "slither contracts/vulnerable/ contracts/fixed/ --fail-on high --filter-results \"high,medium\"",
-    "test:remix": "echo 'Run tests in Remix IDE: Solidity Unit Testing plugin'",
+    "test:remix": "hardhat run scripts/verify-remix-tests.js",
+    "verify:remix": "hardhat run scripts/verify-remix-tests.js",
     "clean": "rm -f slither-*.json"
   },
   "keywords": [
@@ -32,9 +37,12 @@
   "author": "ETHERSHIELD Lab",
   "license": "MIT",
   "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.2",
+    "@openzeppelin/contracts": "^5.6.1",
     "@remix-project/remixd": "^0.6.0",
+    "dotenv": "^16.3.1",
     "ethers": "^6.11.0",
-    "dotenv": "^16.3.1"
+    "hardhat": "^2.30.0"
   },
   "engines": {
     "node": ">=18.0.0"

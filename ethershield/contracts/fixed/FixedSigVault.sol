@@ -45,7 +45,7 @@ contract FixedSigVault {
 
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash));
         
-        address signer = ecrecover(digest, signature[64], bytes32(signature[0:32]), bytes32(signature[32:64]));
+        address signer = ecrecover(digest, uint8(signature[64]), bytes32(signature[0:32]), bytes32(signature[32:64]));
         require(signer == owner, "Invalid signature");
         
         // FIX: Mark nonce as used - prevents replay

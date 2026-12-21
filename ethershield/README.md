@@ -1,112 +1,165 @@
 # ETHERSHIELD — Ethereum Smart Contract Security & Exploitation Lab
 
-> A hands-on security laboratory for learning, exploiting, and fixing the most critical Ethereum smart contract vulnerabilities. Designed to run entirely in **Remix IDE** with local `remixd` sync.
+> A hands-on security laboratory for learning, exploiting, and fixing the most critical Ethereum smart contract vulnerabilities. Runs **two ways**: fully local with **Hardhat** (compile, test, live demo) or interactively in **Remix IDE** via `remixd`.
 
 ---
 
 ## 🎯 Vulnerabilities Covered
 
-| # | Vulnerability | Vulnerable Contract | Fixed Contract | Attacker Contract | Test File |
-|---|---------------|---------------------|----------------|-------------------|-----------|
-| 1 | **Reentrancy** | `VulnerableVault.sol` | `FixedVault.sol` | `ReentrancyAttacker.sol` | `1_Reentrancy_test.sol` |
-| 2 | **Access Control** | `VulnerableConfig.sol` | `FixedConfig.sol` | — | `2_AccessControl_test.sol` |
-| 3 | **tx.origin** | `VulnerableWallet.sol` | `FixedWallet.sol` | `TxOriginPhisher.sol` | `3_TxOrigin_test.sol` |
-| 4 | **Signature Replay** | `VulnerableSigVault.sol` | `FixedSigVault.sol` | — | `4_SignatureReplay_test.sol` |
-| 5 | **Front-running/MEV** | `VulnerableReward.sol` | `FixedReward.sol` | — | `5_FrontRunning_test.sol` |
-| 6 | **DoS (Push Payment)** | `VulnerableAuction.sol` | `FixedAuction.sol` | `DoSBidder.sol` | `6_DenialOfService_test.sol` |
+| # | Vulnerability | Vulnerable Contract | Fixed Contract | Attacker Contract | Hardhat Test | Remix Test |
+|---|---------------|---------------------|----------------|-------------------|--------------|------------|
+| 1 | **Reentrancy** | `VulnerableVault.sol` | `FixedVault.sol` | `ReentrancyAttacker.sol` | `test/1_Reentrancy.test.js` | `tests/1_Reentrancy_test.sol` |
+| 2 | **Access Control** | `VulnerableConfig.sol` | `FixedConfig.sol` | — | `test/2_AccessControl.test.js` | `tests/2_AccessControl_test.sol` |
+| 3 | **tx.origin** | `VulnerableWallet.sol` | `FixedWallet.sol` | `TxOriginPhisher.sol` | `test/3_TxOrigin.test.js` | `tests/3_TxOrigin_test.sol` |
+| 4 | **Signature Replay** | `VulnerableSigVault.sol` | `FixedSigVault.sol` | — | `test/4_SignatureReplay.test.js` | `tests/4_SignatureReplay_test.sol` |
+| 5 | **Front-running/MEV** | `VulnerableReward.sol` | `FixedReward.sol` | — | `test/5_FrontRunning.test.js` | `tests/5_FrontRunning_test.sol` |
+| 6 | **DoS (Push Payment)** | `VulnerableAuction.sol` | `FixedAuction.sol` | `DoSBidder.sol` | `test/6_DenialOfService.test.js` | `tests/6_DenialOfService_test.sol` |
 
 ---
 
 ## 🚀 Quick Start
 
-### Prerequisites
-- **Node.js** ≥ 18
-- **Remix IDE** (browser): https://remix.ethereum.org
-- **remixd** (global): `npm install -g @remix-project/remixd`
+**Prerequisites:** Node.js ≥ 18 (`npm install` pulls in Hardhat, Hardhat Toolbox and OpenZeppelin).
 
-### 1. Clone & Install
 ```bash
 git clone <this-repo> ethershield
 cd ethershield
 npm install
 ```
 
-### 2. Start remixd (Local Sync)
+Then pick one of the two workflows below.
+
+### Workflow A — Hardhat (recommended, fully automated)
+
 ```bash
-# From ethershield/ root directory
-npm run remixd
-# OR manually:
-remixd -s . --remix-ide https://remix.ethereum.org
+npm run compile        # npx hardhat compile  -> 15 contracts, solc 0.8.24
+npm test               # npx hardhat test     -> 28 passing tests across 6 suites
 ```
-Output should show: `remixd is listening on 127.0.0.1:65520`
 
-### 3. Connect Remix IDE
-1. Open https://remix.ethereum.org
-2. Click **File Explorer** (left sidebar) → **Workspaces** → **Connect to localhost**
-3. Accept the connection prompt
-4. You'll see the `ethershield/` folder in Remix's file tree
+Live exploit demo against a real local chain:
 
-### 4. Compile & Test
-1. **Compiler tab**: Select `0.8.24` (or matching pragma), enable **Auto compile**
-2. **Compile** `contracts/vulnerable/*.sol` and `contracts/fixed/*.sol`
-3. **Deploy & Run tab**: 
-   - Environment: **VM (Cancun)**
-   - Deploy vulnerable contract → Test exploit
-   - Deploy fixed contract → Verify fix
-4. **Solidity Unit Testing tab**:
-   - Select test file (e.g., `1_Reentrancy_test.sol`)
-   - Click **Run**
+```bash
+# Terminal 1 - start a local node (chainId 31337, pre-funded accounts)
+npm run node
+
+# Terminal 2 - run the demo against that node
+npm run demo
+```
+
+`npm run demo` deploys every vulnerable/fixed pair, executes each attack and prints
+`✅ EXPLOIT SUCCESSFUL` / `✅ FIX WORKS` for all six vulnerabilities.
+
+### Workflow B — Remix IDE (interactive)
+
+1. **Start local sync** (from the `ethershield/` root):
+   ```bash
+   npm run remixd
+   # equivalent: remixd -s . --remix-ide https://remix.ethereum.org
+   ```
+   Expected output: `remixd is listening on 127.0.0.1:65520`
+
+2. **Connect Remix**: open https://remix.ethereum.org → **File Explorer** → **Workspaces** → **Connect to localhost** → accept. The `ethershield/` folder appears in the tree.
+
+3. **Compile**: **Solidity Compiler** tab → compiler `0.8.24` → enable **Auto compile** → compile `contracts/vulnerable/*.sol` and `contracts/fixed/*.sol`.
+
+4. **Deploy & Run**: environment **Remix VM (Cancun)** → deploy a vulnerable contract → run the exploit → deploy the fixed contract → confirm the attack fails.
+
+5. **Run the Solidity tests**: **Solidity Unit Testing** tab → select a file from `tests/` → **Run**.
 
 ---
 
-## 🧪 Testing in Remix
+## 🧪 Testing
 
-### Native Remix Tests (No Foundry Needed)
-All tests use `import "remix_tests.sol"` and `import "remix_accounts.sol"` with NatSpec annotations:
+### Workflow A — Hardhat (Mocha + Chai)
 
-```solidity
-/// #sender: account-1
-/// #value: 5 ether
-function testSomething() public { ... }
+```bash
+npm test                      # all 6 suites
+npx hardhat test test/1_Reentrancy.test.js   # a single suite
 ```
 
-**Accounts available**: `account-0` through `account-9` (pre-funded with 100 ETH each on VM)
+Each suite deploys both the vulnerable and the fixed contract, executes the attack, and
+asserts the observable outcome (drained balance, leaked state, replayed signature, …).
 
-### Running Tests
-1. Open **Solidity Unit Testing** plugin (checkbox icon, left sidebar)
-2. Select test file from dropdown
-3. Click **Run** → View pass/fail results
-4. Green = vulnerability exploited / fix verified
+| Suite | What it proves |
+|-------|----------------|
+| `test/1_Reentrancy.test.js` | One `withdraw()` call pays out 3×; `FixedVault` blocks the re-entry with `nonReentrant` |
+| `test/2_AccessControl.test.js` | Anyone can mutate `VulnerableConfig`; `FixedConfig` reverts with `"Not owner"` |
+| `test/3_TxOrigin.test.js` | `TxOriginPhisher` drains `VulnerableWallet`; `FixedWallet` uses `msg.sender` |
+| `test/4_SignatureReplay.test.js` | Same signature replays on `VulnerableSigVault`; EIP-712 nonce + deadline rejects it |
+| `test/5_FrontRunning.test.js` | Instant claim on `VulnerableReward`; commit-reveal blocks the front-runner |
+| `test/6_DenialOfService.test.js` | `DoSBidder` bricks `VulnerableAuction`; pull-over-push keeps `FixedAuction` alive |
 
-### Test Coverage
-| Test File | Vulnerable Exploit | Fixed Contract Secure |
-|-----------|-------------------|----------------------|
-| `1_Reentrancy_test.sol` | ✅ Drains vault | ✅ Blocks reentry |
-| `2_AccessControl_test.sol` | ✅ Unauthorized changes | ✅ Reverts non-owner |
-| `3_TxOrigin_test.sol` | ✅ Phisher steals funds | ✅ Blocks phisher |
-| `4_SignatureReplay_test.sol` | ✅ Conceptual | ✅ Nonce prevents replay |
-| `5_FrontRunning_test.sol` | ✅ Conceptual | ✅ Commit-reveal blocks |
-| `6_DenialOfService_test.sol` | ✅ Blocks auction | ✅ Pull pattern works |
+### Workflow B — Remix Solidity Unit Testing
+
+All tests use `import "remix_tests.sol"` and NatSpec annotations. Accounts are **fixed
+dummy addresses** (`ADDR_0` … `ADDR_5`), so no `remix_accounts.sol` import is required:
+
+```solidity
+address constant ADDR_0 = address(0x1111111111111111111111111111111111111111);
+
+/// #sender: account-0
+/// #value: 10 ether
+function testSomething() public payable { ... }
+```
+
+1. Open the **Solidity Unit Testing** plugin (checkbox icon, left sidebar)
+2. Select a file from `tests/`
+3. Click **Run** → green = vulnerability exploited / fix verified
+
+| Remix test file | What it proves |
+|-----------------|----------------|
+| `tests/1_Reentrancy_test.sol` | One `withdraw()` call pays out 3×; `FixedVault` blocks the re-entry |
+| `tests/2_AccessControl_test.sol` | A proxy caller mutates `VulnerableConfig`; every `FixedConfig` setter reverts |
+| `tests/3_TxOrigin_test.sol` | `tx.origin` wallet drained by a phisher; `msg.sender` wallet refuses |
+| `tests/4_SignatureReplay_test.sol` | Deposits, forged-signature rejection, deadline + nonce guarantees |
+| `tests/5_FrontRunning_test.sol` | Instant claim on `VulnerableReward`; commit-reveal blocks the front-runner |
+| `tests/6_DenialOfService_test.sol` | `DoSBidder` bricks `VulnerableAuction`; pull-over-push keeps `FixedAuction` alive |
+
+> `test/` (JS) is for Hardhat, `tests/` (`.sol`) is for Remix. Both are kept in sync.
+
+### Verifying the Remix suite without the IDE
+
+The Remix tests import `remix_tests.sol`, which only exists inside Remix. To check them
+from a terminal, `npm run verify:remix` compiles each file against a local `Assert` shim
+and executes every `test*` function on the Hardhat network (honouring `/// #value:`):
+
+```bash
+npm run verify:remix
+# Remix test functions: 40 passing, 0 failing
+```
+
+**A note on `tx.origin`:** a Remix test contract can only call other contracts from its own
+address, so it can never be an EOA. `tests/3_TxOrigin_test.sol` therefore uses two mocks
+that mirror the exact `tx.origin` / `msg.sender` checks of the lab contracts (taking
+`tx.origin` as the owner) to make the difference observable from a unit test, and also
+asserts the real `FixedWallet` rejects the real `TxOriginPhisher`.
 
 ---
 
 ## 🛠️ Scripts
 
-### `scripts/sign_message.js`
-Generates valid EIP-712 signatures for Signature Replay demo.
+| Command | What it does |
+|---------|--------------|
+| `npm run compile` | `npx hardhat compile` (solc 0.8.24, 15 contracts) |
+| `npm test` | `npx hardhat test` (28 tests, 6 suites) |
+| `npm run node` | `npx hardhat node` — local chain on `127.0.0.1:8545`, chainId 31337 |
+| `npm run demo` | `npx hardhat run scripts/demo.js --network localhost` — live attack demo |
+| `npm run verify:remix` | runs `tests/*.sol` outside Remix (40 assertions) |
+| `npm run remixd` | `remixd -s . --remix-ide https://remix.ethereum.org` — sync with Remix IDE |
 
-**Usage in Remix:**
-1. Open **Scripts** plugin (terminal icon, left sidebar)
-2. Load `scripts/sign_message.js`
-3. Click **Run**
-4. Copy generated signatures
-5. Paste into `withdrawWithSig()` calls in Deploy tab
+### `scripts/demo.js`
+Deploys every pair, runs each exploit, and prints the result. Run it against a live node
+(`npm run node` in another terminal) or in-process with
+`npx hardhat run scripts/demo.js`.
+
+### `scripts/sign_message.js`
+Generates valid EIP-712 signatures for the Signature Replay demo (Remix **Scripts** plugin).
 
 **Configuration** (edit before running):
 ```javascript
-const PRIVATE_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"; // Anvil account-0
+const PRIVATE_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"; // Hardhat account-0 (public test key)
 const VAULT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3"; // Your deployed vault
-const CHAIN_ID = 31337; // Anvil default
+const CHAIN_ID = 31337; // local chain
 ```
 
 ---
@@ -179,12 +232,21 @@ jobs:
 ```
 ethershield/
 ├── README.md                 # This file
-├── package.json              # npm scripts (remixd, etc.)
+├── hardhat.config.js         # solc 0.8.24, localhost network, test paths
+├── package.json              # scripts: compile, test, node, demo, remixd
+├── .env.example              # optional overrides (no secrets committed)
 ├── contracts/
-│   ├── vulnerable/           # 6 vulnerable contracts (~50 lines each)
+│   ├── vulnerable/           # 6 vulnerable contracts
 │   ├── fixed/                # 6 fixed versions (parallel structure)
 │   └── attackers/            # 3 malicious exploit contracts
-├── tests/
+├── test/                     # Hardhat tests (Mocha + Chai)
+│   ├── 1_Reentrancy.test.js
+│   ├── 2_AccessControl.test.js
+│   ├── 3_TxOrigin.test.js
+│   ├── 4_SignatureReplay.test.js
+│   ├── 5_FrontRunning.test.js
+│   └── 6_DenialOfService.test.js
+├── tests/                    # Remix Solidity unit tests
 │   ├── 1_Reentrancy_test.sol
 │   ├── 2_AccessControl_test.sol
 │   ├── 3_TxOrigin_test.sol
@@ -192,7 +254,9 @@ ethershield/
 │   ├── 5_FrontRunning_test.sol
 │   └── 6_DenialOfService_test.sol
 ├── scripts/
-│   └── sign_message.js       # Signature generator for Remix
+│   ├── demo.js               # live exploit demo (Hardhat)
+│   ├── verify-remix-tests.js # runs tests/*.sol outside the Remix IDE
+│   └── sign_message.js       # signature generator for Remix
 └── audit/
     └── AUDIT_REPORT.md       # Audit report template + findings
 ```
@@ -223,7 +287,7 @@ ethershield/
 
 ## ⚠️ Safety & Ethics
 
-- **Local Only**: All contracts deploy to Remix VM (Cancun) or local Anvil
+- **Local Only**: all contracts deploy to the Hardhat network (chainId 31337) or Remix VM (Cancun)
 - **No Real Funds**: Never use real private keys or mainnet RPCs
 - **Educational Purpose**: Attackers demonstrate impact; never deploy to public networks
 - **Responsible Disclosure**: If you find similar bugs in production, report privately

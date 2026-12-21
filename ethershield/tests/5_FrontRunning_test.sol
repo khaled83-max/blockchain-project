@@ -2,117 +2,138 @@
 pragma solidity ^0.8.24;
 
 import "remix_tests.sol";
-import "remix_accounts.sol";
 import "../contracts/vulnerable/VulnerableReward.sol";
 import "../contracts/fixed/FixedReward.sol";
 
+/**
+ * @dev Minimal proxy so the test can play the role of a front-runner whose
+ *      address differs from the test contract (which is the reward owner).
+ */
+contract FrontRunner {
+    function call(address target, bytes memory data) external payable returns (bool ok) {
+        (ok, ) = target.call{value: msg.value}(data);
+    }
+
+    receive() external payable {}
+}
+
+/**
+ * @title FrontRunningTest (Remix Solidity Unit Testing)
+ * @dev Rewards are booked with `depositReward()` and the treasury is funded
+ *      with a plain ETH transfer (both contracts implement receive()).
+ */
 contract FrontRunningTest {
-    VulnerableReward vulnerableReward;
-    FixedReward fixedReward;
+    /// @dev Accept ETH payouts from the reward contracts
+    receive() external payable {}
 
-    function beforeEach() public {
-        vulnerableReward = new VulnerableReward();
-        fixedReward = new FixedReward();
+    // ========== VULNERABLE REWARD ==========
+
+    /// #value: 10 ether
+    function testVulnerableReward_deposit() public payable {
+        VulnerableReward reward = new VulnerableReward();
+        reward.depositReward(address(this), 5 ether);
+
+        // Fund the treasury so the reward can actually be paid out
+        (bool funded, ) = address(reward).call{value: 5 ether}("");
+
+        Assert.ok(funded, "Treasury funding failed");
+        Assert.equal(reward.pendingRewards(address(this)), 5 ether, "Reward not booked");
+        Assert.equal(reward.getContractBalance(), 5 ether, "Treasury balance mismatch");
     }
 
-    // ========== VULNERABLE REWARD TESTS ==========
+    /// #value: 10 ether
+    function testVulnerableReward_instantClaim() public payable {
+        VulnerableReward reward = new VulnerableReward();
+        reward.depositReward(address(this), 5 ether);
+        (bool funded, ) = address(reward).call{value: 5 ether}("");
+        Assert.ok(funded, "Treasury funding failed");
 
-    /// #sender: account-0
-    function testVulnerableReward_deposit() public {
-        address user = TestsAccounts.getAccount(1);
-        vulnerableReward.depositReward(user, 5 ether);
-        Assert.equal(vulnerableReward.pendingRewards(user), 5 ether, "Reward deposit failed");
-        Assert.equal(vulnerableReward.getContractBalance(), 0, "No ETH accepted by depositReward");
+        // No secret, no delay: whoever sends claimReward() first gets paid
+        reward.claimReward();
+
+        Assert.ok(reward.claimed(address(this)), "Reward claimed immediately (VULNERABILITY)");
+        Assert.equal(reward.pendingRewards(address(this)), 0, "Reward not cleared");
+        Assert.equal(reward.getContractBalance(), 0, "Treasury emptied");
     }
 
-    /// #sender: account-1
-    function testVulnerableReward_claimWithoutRewardsReverts() public {
-        bool reverted = false;
-        try vulnerableReward.claimReward() {
-        } catch {
-            reverted = true;
-        }
-        Assert.equal(reverted, true, "Claim with zero rewards should revert");
-    }
+    // ========== FIXED REWARD ==========
 
-    /// #sender: account-2
-    function testVulnerableReward_frontRunningConcept() public {
-        // VULNERABILITY: claimReward() has no parameters - reward amount visible in storage
-        // Front-runner sees pendingRewards[user] > 0, submits claimReward() with higher gas
-        // Miner includes front-runner's tx first, front-runner gets the reward
-        Assert.equal(vulnerableReward.getContractBalance(), 0, "No balance without deposit");
-    }
+    /// #value: 10 ether
+    function testFixedReward_commitRevealClaims() public payable {
+        FixedReward reward = new FixedReward();
+        reward.depositReward(address(this), 5 ether);
+        (bool funded, ) = address(reward).call{value: 5 ether}("");
+        Assert.ok(funded, "Treasury funding failed");
 
-    // ========== FIXED REWARD TESTS ==========
-
-    /// #sender: account-3
-    function testFixedReward_deposit() public {
-        address user = TestsAccounts.getAccount(4);
-        fixedReward.depositReward(user, 5 ether);
-        Assert.equal(fixedReward.pendingRewards(user), 5 ether, "Reward deposit failed");
-        Assert.equal(fixedReward.getContractBalance(), 0, "No ETH accepted by depositReward");
-    }
-
-    /// #sender: account-4
-    function testFixedReward_commitReveal() public {
-        // Setup: owner deposits reward for address(this)
-        fixedReward.depositReward(address(this), 5 ether);
-        
-        // Step 1: Commit - hash(secret + msg.sender)
-        bytes32 secret = keccak256(abi.encodePacked("mySecret123", address(this)));
+        bytes32 secret = keccak256(abi.encodePacked("mySecret123"));
         bytes32 commitment = keccak256(abi.encodePacked(secret, address(this)));
-        
-        fixedReward.commit(commitment);
-        Assert.equal(fixedReward.commitments(address(this)), commitment, "Commit failed");
+
+        reward.commit(commitment);
+        Assert.equal(reward.commitments(address(this)), commitment, "Commitment not stored");
+
+        reward.revealAndClaim(secret);
+
+        Assert.ok(reward.revealed(address(this)), "Reveal failed");
+        Assert.equal(reward.pendingRewards(address(this)), 0, "Reward not cleared");
+        Assert.equal(reward.getContractBalance(), 0, "Treasury emptied");
     }
 
-    /// #sender: account-4
-    function testFixedReward_doubleCommitBlocked() public {
-        bytes32 secret = keccak256(abi.encodePacked("mySecret123", address(this)));
+    function testFixedReward_frontRunnerCannotGuessSecret() public {
+        FixedReward reward = new FixedReward();
+        reward.depositReward(address(this), 5 ether);
+
+        bytes32 secret = keccak256(abi.encodePacked("mySecret123"));
         bytes32 commitment = keccak256(abi.encodePacked(secret, address(this)));
-        
-        fixedReward.commit(commitment);
-        
+        reward.commit(commitment);
+
+        // The front-runner commits to its own secret and then guesses the
+        // victim's - the commitment binds the secret to the caller.
+        FrontRunner attacker = new FrontRunner();
+        bytes32 attackerSecret = keccak256(abi.encodePacked("attackerSecret"));
+        bytes32 attackerCommitment = keccak256(abi.encodePacked(attackerSecret, address(attacker)));
+        attacker.call(address(reward), abi.encodeWithSignature("commit(bytes32)", attackerCommitment));
+
+        bool ok = attacker.call(
+            address(reward),
+            abi.encodeWithSignature("revealAndClaim(bytes32)", keccak256(abi.encodePacked("wrongSecret")))
+        );
+
+        Assert.ok(!ok, "Wrong secret rejected");
+        Assert.equal(reward.pendingRewards(address(this)), 5 ether, "Victim reward still pending");
+    }
+
+    function testFixedReward_revealWithoutCommitmentReverts() public {
+        FixedReward reward = new FixedReward();
+        reward.depositReward(address(this), 5 ether);
+
         bool reverted = false;
-        try fixedReward.commit(commitment) {
+        try reward.revealAndClaim(keccak256(abi.encodePacked("mySecret123"))) {
         } catch {
             reverted = true;
         }
-        Assert.equal(reverted, true, "Double commit blocked");
+
+        Assert.ok(reverted, "Reveal without commitment must fail");
     }
 
-    /// #sender: account-5
-    function testFixedReward_frontRunningBlocked() public {
-        // Setup: owner deposits reward for address(this)
-        fixedReward.depositReward(address(this), 5 ether);
-        
-        bytes32 secret = keccak256(abi.encodePacked("mySecret123", address(this)));
+    /// #value: 10 ether
+    function testFixedReward_doubleRevealBlocked() public payable {
+        FixedReward reward = new FixedReward();
+        reward.depositReward(address(this), 5 ether);
+        (bool funded, ) = address(reward).call{value: 5 ether}("");
+        Assert.ok(funded, "Treasury funding failed");
+
+        bytes32 secret = keccak256(abi.encodePacked("mySecret123"));
         bytes32 commitment = keccak256(abi.encodePacked(secret, address(this)));
-        fixedReward.commit(commitment);
-        
-        // Attacker tries to front-run by calling revealAndClaim with wrong secret
-        bytes32 wrongSecret = keccak256(abi.encodePacked("wrongSecret", address(this)));
-        
-        bool reverted = false;
-        try fixedReward.revealAndClaim(wrongSecret) {
-        } catch {
-            reverted = true;
-        }
-        
-        Assert.equal(reverted, true, "Wrong secret rejected");
-        Assert.equal(fixedReward.pendingRewards(address(this)), 5 ether, "Reward still pending");
-    }
+        reward.commit(commitment);
 
-    /// #sender: account-4
-    function testFixedReward_revealWithoutCommitBlocked() public {
-        bytes32 secret = keccak256(abi.encodePacked("mySecret123", address(this)));
-        
+        reward.revealAndClaim(secret);
+
         bool reverted = false;
-        try fixedReward.revealAndClaim(secret) {
+        try reward.revealAndClaim(secret) {
         } catch {
             reverted = true;
         }
-        
-        Assert.equal(reverted, true, "Reveal without commit blocked");
+
+        Assert.ok(reverted, "Double reveal must be blocked");
     }
 }

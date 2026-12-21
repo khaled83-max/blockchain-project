@@ -21,7 +21,7 @@ contract VulnerableSigVault {
     function withdrawWithSig(address to, uint256 amount, bytes calldata signature) external {
         bytes32 messageHash = keccak256(abi.encodePacked(to, amount));
         bytes32 ethSignedMessageHash = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", messageHash));
-        address signer = ecrecover(ethSignedMessageHash, signature[64], bytes32(signature[0:32]), bytes32(signature[32:64]));
+        address signer = ecrecover(ethSignedMessageHash, uint8(signature[64]), bytes32(signature[0:32]), bytes32(signature[32:64]));
         
         require(signer == owner, "Invalid signature");
         // VULNERABILITY: No replay protection - same signature works multiple times

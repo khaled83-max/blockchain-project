@@ -49,4 +49,7 @@ contract FixedReward {
     function getContractBalance() external view returns (uint256) {
         return address(this).balance;
     }
+
+    // Allows the treasury to be funded so revealed rewards can actually be paid
+    receive() external payable {}
 }

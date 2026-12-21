@@ -2,122 +2,129 @@
 pragma solidity ^0.8.24;
 
 import "remix_tests.sol";
-import "remix_accounts.sol";
 import "../contracts/vulnerable/VulnerableWallet.sol";
 import "../contracts/fixed/FixedWallet.sol";
 import "../contracts/attackers/TxOriginPhisher.sol";
 
-contract NonOwnerCaller {
-    function callExecuteTransfer(FixedWallet wallet, address to, uint256 amount) external {
-        wallet.executeTransfer(to, amount);
+/**
+ * @dev A Remix unit-test contract can only call other contracts from its own
+ *      address - it can never be an EOA. That makes tx.origin contracts
+ *      impossible to drive directly: VulnerableWallet stores msg.sender (the
+ *      test contract) as owner, while tx.origin is always the EOA running the
+ *      test, so the two can never match.
+ *
+ *      These mocks mirror the exact authorization check of the lab contracts
+ *      but take tx.origin as the owner, which makes the difference observable.
+ */
+contract TxOriginWalletMock {
+    address public owner;
+
+    constructor() {
+        owner = tx.origin; // the EOA running the test
+    }
+
+    function deposit() external payable {}
+
+    function executeTransfer(address payable to, uint256 amount) external {
+        require(tx.origin == owner, "Not owner"); // same check as VulnerableWallet
+        to.transfer(amount);
+    }
+
+    function getBalance() external view returns (uint256) {
+        return address(this).balance;
     }
 }
 
-contract TxOriginTest {
-    VulnerableWallet vulnerableWallet;
-    FixedWallet fixedWallet;
+contract MsgSenderWalletMock {
+    address public owner;
 
-    function beforeEach() public {
-        vulnerableWallet = new VulnerableWallet();
-        fixedWallet = new FixedWallet();
+    constructor() {
+        owner = tx.origin;
+    }
+
+    function deposit() external payable {}
+
+    function executeTransfer(address payable to, uint256 amount) external {
+        require(msg.sender == owner, "Not owner"); // same check as FixedWallet
+        to.transfer(amount);
+    }
+
+    function getBalance() external view returns (uint256) {
+        return address(this).balance;
+    }
+}
+
+/// @dev Malicious contract: the wallet sees a legitimate owner-initiated call.
+contract PhisherMock {
+    function drain(address wallet) external returns (bool ok) {
+        (ok, ) = wallet.call(
+            abi.encodeWithSignature(
+                "executeTransfer(address,uint256)",
+                address(this),
+                address(wallet).balance
+            )
+        );
     }
 
     receive() external payable {}
+}
 
-    // ========== VULNERABLE WALLET TESTS ==========
+/**
+ * @title TxOriginTest (Remix Solidity Unit Testing)
+ */
+contract TxOriginTest {
+    // ========== tx.origin (VULNERABLE PATTERN) ==========
 
-    /// #sender: account-0
-    /// #value: 10000000000000000000
-    function testVulnerableWallet_deposit() public payable {
-        vulnerableWallet.deposit{value: msg.value}();
-        Assert.equal(vulnerableWallet.getBalance(), 10 ether, "Deposit failed");
+    /// #value: 10 ether
+    function testTxOrigin_phisherDrainsWallet() public payable {
+        TxOriginWalletMock wallet = new TxOriginWalletMock();
+        wallet.deposit{value: 10 ether}();
+
+        Assert.equal(wallet.owner(), tx.origin, "Owner is the EOA running the test");
+
+        PhisherMock phisher = new PhisherMock();
+        bool ok = phisher.drain(address(wallet));
+
+        Assert.ok(ok, "Phisher authorized through tx.origin (VULNERABILITY)");
+        Assert.equal(wallet.getBalance(), 0, "Wallet drained");
+        Assert.equal(address(phisher).balance, 10 ether, "Phisher holds the funds");
     }
 
-    /// #sender: account-0
-    /// #value: 10000000000000000000
-    function testVulnerableWallet_ownerCanTransfer() public payable {
-        vulnerableWallet.deposit{value: msg.value}();
-        // Note: In Remix unit tests, TxOriginTest (address(this)) is the deployer/owner,
-        // while tx.origin is account-0, so tx.origin != owner causes executeTransfer to revert.
-        bool reverted = false;
-        try vulnerableWallet.executeTransfer(TestsAccounts.getAccount(1), 3 ether) {
-        } catch {
-            reverted = true;
-        }
-        Assert.equal(reverted, true, "Reverts when tx.origin != contract owner");
-        Assert.equal(vulnerableWallet.getBalance(), 10 ether, "Balance unchanged");
+    // ========== msg.sender (FIXED PATTERN) ==========
+
+    /// #value: 10 ether
+    function testMsgSender_phisherBlocked() public payable {
+        MsgSenderWalletMock wallet = new MsgSenderWalletMock();
+        wallet.deposit{value: 10 ether}();
+
+        PhisherMock phisher = new PhisherMock();
+        bool ok = phisher.drain(address(wallet));
+
+        Assert.ok(!ok, "Phisher rejected by msg.sender check");
+        Assert.equal(wallet.getBalance(), 10 ether, "Funds stay in the wallet");
     }
 
-    /// #sender: account-0
-    /// #value: 10000000000000000000
-    function testVulnerableWallet_txOriginExploit() public payable {
-        TxOriginPhisher phisher = new TxOriginPhisher(address(vulnerableWallet));
-        
-        vulnerableWallet.deposit{value: msg.value}();
-        Assert.equal(vulnerableWallet.getBalance(), 10 ether, "Initial deposit");
-        
-        // Note: tx.origin is account-0 while vulnerableWallet.owner() is address(this),
-        // so phisher.claimAirdrop() reverts in contract-deployed test context.
+    // ========== REAL LAB CONTRACTS ==========
+
+    function testVulnerableWallet_ownerIsDeployer() public {
+        VulnerableWallet wallet = new VulnerableWallet();
+        Assert.equal(wallet.owner(), address(this), "Owner is the test contract");
+    }
+
+    /// #value: 10 ether
+    function testFixedWallet_blocksRealPhisher() public payable {
+        FixedWallet wallet = new FixedWallet();
+        wallet.deposit{value: 10 ether}();
+
+        TxOriginPhisher phisher = new TxOriginPhisher(address(wallet));
+
         bool reverted = false;
         try phisher.claimAirdrop() {
         } catch {
             reverted = true;
         }
-        Assert.equal(reverted, true, "tx.origin check failed against contract owner");
-        Assert.equal(vulnerableWallet.getBalance(), 10 ether, "Balance unchanged");
-    }
 
-    // ========== FIXED WALLET TESTS ==========
-
-    /// #sender: account-3
-    /// #value: 10000000000000000000
-    function testFixedWallet_deposit() public payable {
-        fixedWallet.deposit{value: msg.value}();
-        Assert.equal(fixedWallet.getBalance(), 10 ether, "Deposit failed");
-    }
-
-    /// #sender: account-3
-    /// #value: 10000000000000000000
-    function testFixedWallet_ownerCanTransfer() public payable {
-        fixedWallet.deposit{value: msg.value}();
-        fixedWallet.executeTransfer(TestsAccounts.getAccount(4), 3 ether);
-        Assert.equal(fixedWallet.getBalance(), 7 ether, "Owner transfer failed");
-    }
-
-    /// #sender: account-5
-    /// #value: 10000000000000000000
-    function testFixedWallet_msgSenderBlocksPhisher() public payable {
-        // Owner deposits
-        fixedWallet.deposit{value: msg.value}();
-        Assert.equal(fixedWallet.getBalance(), 10 ether, "Initial deposit");
-        
-        // Attacker deploys new phisher against fixed wallet
-        TxOriginPhisher fixedPhisher = new TxOriginPhisher(address(fixedWallet));
-        
-        // Owner calls phisher
-        // Fixed wallet uses msg.sender (phisher address) != owner, so reverts
-        bool reverted = false;
-        try fixedPhisher.claimAirdrop() {
-        } catch {
-            reverted = true;
-        }
-        
-        Assert.equal(reverted, true, "Fixed wallet blocks phisher");
-        Assert.equal(fixedWallet.getBalance(), 10 ether, "Funds safe");
-    }
-
-    /// #sender: account-6
-    /// #value: 10000000000000000000
-    function testFixedWallet_nonOwnerCannotTransfer() public payable {
-        fixedWallet.deposit{value: msg.value}();
-        
-        NonOwnerCaller nonOwner = new NonOwnerCaller();
-        bool reverted = false;
-        try nonOwner.callExecuteTransfer(fixedWallet, TestsAccounts.getAccount(6), 1 ether) {
-        } catch {
-            reverted = true;
-        }
-        Assert.equal(reverted, true, "Non-owner cannot transfer");
-        Assert.equal(fixedWallet.getBalance(), 10 ether, "Funds unchanged");
+        Assert.ok(reverted, "msg.sender check blocks the phisher");
+        Assert.equal(wallet.getBalance(), 10 ether, "Funds safe");
     }
 }

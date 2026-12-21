@@ -29,6 +29,8 @@ contract TxOriginPhisher {
         return address(this).balance;
     }
 
+    receive() external payable {}
+
     function withdraw() external {
         payable(msg.sender).transfer(address(this).balance);
     }
