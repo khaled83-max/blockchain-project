@@ -32,6 +32,7 @@ contract TxOriginPhisher {
     receive() external payable {}
 
     function withdraw() external {
-        payable(msg.sender).transfer(address(this).balance);
+        (bool sent, ) = msg.sender.call{value: address(this).balance}("");
+        require(sent, "Transfer failed");
     }
 }
