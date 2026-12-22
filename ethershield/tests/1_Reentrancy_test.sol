@@ -17,81 +17,81 @@ contract ReentrancyTest {
 
     // ========== VULNERABLE VAULT ==========
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testVulnerableVault_deposit() public payable {
         VulnerableVault vault = new VulnerableVault();
-        vault.deposit{value: 10 ether}();
+        vault.deposit{value: 0.10 ether}();
 
-        Assert.equal(vault.balances(address(this)), 10 ether, "Deposit not recorded");
-        Assert.equal(vault.getBalance(), 10 ether, "Vault balance mismatch");
+        Assert.equal(vault.balances(address(this)), 0.10 ether, "Deposit not recorded");
+        Assert.equal(vault.getBalance(), 0.10 ether, "Vault balance mismatch");
     }
 
-    /// #value: 5 ether
+    /// #value: 50000000000000000
     function testVulnerableVault_normalWithdraw() public payable {
         VulnerableVault vault = new VulnerableVault();
-        vault.deposit{value: 5 ether}();
-        vault.withdraw(3 ether);
+        vault.deposit{value: 0.05 ether}();
+        vault.withdraw(0.03 ether);
 
-        Assert.equal(vault.balances(address(this)), 2 ether, "Balance not debited");
-        Assert.equal(vault.getBalance(), 2 ether, "ETH not transferred");
+        Assert.equal(vault.balances(address(this)), 0.02 ether, "Balance not debited");
+        Assert.equal(vault.getBalance(), 0.02 ether, "ETH not transferred");
     }
 
-    /// #value: 13 ether
+    /// #value: 130000000000000000
     function testVulnerableVault_reentrancyPaysThreeTimes() public payable {
         VulnerableVault vault = new VulnerableVault();
-        vault.deposit{value: 10 ether}();
+        vault.deposit{value: 0.10 ether}();
 
         // Attacker deposits 3 ETH, then calls withdraw(1 ETH) ONCE
         ReentrancyAttacker attacker = new ReentrancyAttacker(address(vault));
-        attacker.attack{value: 3 ether}(1 ether);
+        attacker.attack{value: 0.03 ether}(0.01 ether);
 
         // receive() re-entered twice: one call paid out 3 times
         Assert.equal(attacker.reentriesSucceeded(), 2, "Re-entry should pay out 3x");
-        Assert.equal(attacker.getBalance(), 3 ether, "Attacker withdrew its 3 ETH in 3 payments");
+        Assert.equal(attacker.getBalance(), 0.03 ether, "Attacker withdrew its 3 ETH in 3 payments");
     }
 
-    /// #value: 13 ether
+    /// #value: 130000000000000000
     function testVulnerableVault_staleBalanceDuringCallback() public payable {
         VulnerableVault vault = new VulnerableVault();
-        vault.deposit{value: 10 ether}();
+        vault.deposit{value: 0.10 ether}();
 
         ReentrancyAttacker attacker = new ReentrancyAttacker(address(vault));
-        attacker.attack{value: 3 ether}(1 ether);
+        attacker.attack{value: 0.03 ether}(0.01 ether);
 
         // 1 ETH had already left the vault when receive() ran, yet the vault
         // still reported the full 3 ETH deposit (state updated after the call).
-        Assert.equal(attacker.balanceSeenDuringCallback(), 3 ether, "Vault balance was stale");
+        Assert.equal(attacker.balanceSeenDuringCallback(), 0.03 ether, "Vault balance was stale");
     }
 
     // ========== FIXED VAULT ==========
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testFixedVault_deposit() public payable {
         FixedVault vault = new FixedVault();
-        vault.deposit{value: 10 ether}();
+        vault.deposit{value: 0.10 ether}();
 
-        Assert.equal(vault.balances(address(this)), 10 ether, "Deposit not recorded");
+        Assert.equal(vault.balances(address(this)), 0.10 ether, "Deposit not recorded");
     }
 
-    /// #value: 5 ether
+    /// #value: 50000000000000000
     function testFixedVault_normalWithdraw() public payable {
         FixedVault vault = new FixedVault();
-        vault.deposit{value: 5 ether}();
-        vault.withdraw(3 ether);
+        vault.deposit{value: 0.05 ether}();
+        vault.withdraw(0.03 ether);
 
-        Assert.equal(vault.balances(address(this)), 2 ether, "Balance not debited");
+        Assert.equal(vault.balances(address(this)), 0.02 ether, "Balance not debited");
     }
 
-    /// #value: 13 ether
+    /// #value: 130000000000000000
     function testFixedVault_reentrancyBlocked() public payable {
         FixedVault vault = new FixedVault();
-        vault.deposit{value: 10 ether}();
+        vault.deposit{value: 0.10 ether}();
 
         ReentrancyAttacker attacker = new ReentrancyAttacker(address(vault));
-        attacker.attack{value: 3 ether}(1 ether);
+        attacker.attack{value: 0.03 ether}(0.01 ether);
 
         // nonReentrant reverts the nested call: only one withdrawal happens
         Assert.equal(attacker.reentriesSucceeded(), 0, "Re-entry must be blocked");
-        Assert.equal(vault.getBalance(), 12 ether, "Only one withdrawal allowed");
+        Assert.equal(vault.getBalance(), 0.12 ether, "Only one withdrawal allowed");
     }
 }

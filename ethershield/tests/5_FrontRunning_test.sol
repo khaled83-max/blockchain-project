@@ -2,20 +2,10 @@
 pragma solidity ^0.8.24;
 
 import "remix_tests.sol";
+import "./helpers/FrontRunningHelpers.sol";
 import "../contracts/vulnerable/VulnerableReward.sol";
 import "../contracts/fixed/FixedReward.sol";
 
-/**
- * @dev Minimal proxy so the test can play the role of a front-runner whose
- *      address differs from the test contract (which is the reward owner).
- */
-contract FrontRunner {
-    function call(address target, bytes memory data) external payable returns (bool ok) {
-        (ok, ) = target.call{value: msg.value}(data);
-    }
-
-    receive() external payable {}
-}
 
 /**
  * @title FrontRunningTest (Remix Solidity Unit Testing)
@@ -28,24 +18,24 @@ contract FrontRunningTest {
 
     // ========== VULNERABLE REWARD ==========
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testVulnerableReward_deposit() public payable {
         VulnerableReward reward = new VulnerableReward();
-        reward.depositReward(address(this), 5 ether);
+        reward.depositReward(address(this), 0.05 ether);
 
         // Fund the treasury so the reward can actually be paid out
-        (bool funded, ) = address(reward).call{value: 5 ether}("");
+        (bool funded, ) = address(reward).call{value: 0.05 ether}("");
 
         Assert.ok(funded, "Treasury funding failed");
-        Assert.equal(reward.pendingRewards(address(this)), 5 ether, "Reward not booked");
-        Assert.equal(reward.getContractBalance(), 5 ether, "Treasury balance mismatch");
+        Assert.equal(reward.pendingRewards(address(this)), 0.05 ether, "Reward not booked");
+        Assert.equal(reward.getContractBalance(), 0.05 ether, "Treasury balance mismatch");
     }
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testVulnerableReward_instantClaim() public payable {
         VulnerableReward reward = new VulnerableReward();
-        reward.depositReward(address(this), 5 ether);
-        (bool funded, ) = address(reward).call{value: 5 ether}("");
+        reward.depositReward(address(this), 0.05 ether);
+        (bool funded, ) = address(reward).call{value: 0.05 ether}("");
         Assert.ok(funded, "Treasury funding failed");
 
         // No secret, no delay: whoever sends claimReward() first gets paid
@@ -58,11 +48,11 @@ contract FrontRunningTest {
 
     // ========== FIXED REWARD ==========
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testFixedReward_commitRevealClaims() public payable {
         FixedReward reward = new FixedReward();
-        reward.depositReward(address(this), 5 ether);
-        (bool funded, ) = address(reward).call{value: 5 ether}("");
+        reward.depositReward(address(this), 0.05 ether);
+        (bool funded, ) = address(reward).call{value: 0.05 ether}("");
         Assert.ok(funded, "Treasury funding failed");
 
         bytes32 secret = keccak256(abi.encodePacked("mySecret123"));
@@ -80,7 +70,7 @@ contract FrontRunningTest {
 
     function testFixedReward_frontRunnerCannotGuessSecret() public {
         FixedReward reward = new FixedReward();
-        reward.depositReward(address(this), 5 ether);
+        reward.depositReward(address(this), 0.05 ether);
 
         bytes32 secret = keccak256(abi.encodePacked("mySecret123"));
         bytes32 commitment = keccak256(abi.encodePacked(secret, address(this)));
@@ -99,12 +89,12 @@ contract FrontRunningTest {
         );
 
         Assert.ok(!ok, "Wrong secret rejected");
-        Assert.equal(reward.pendingRewards(address(this)), 5 ether, "Victim reward still pending");
+        Assert.equal(reward.pendingRewards(address(this)), 0.05 ether, "Victim reward still pending");
     }
 
     function testFixedReward_revealWithoutCommitmentReverts() public {
         FixedReward reward = new FixedReward();
-        reward.depositReward(address(this), 5 ether);
+        reward.depositReward(address(this), 0.05 ether);
 
         bool reverted = false;
         try reward.revealAndClaim(keccak256(abi.encodePacked("mySecret123"))) {
@@ -115,11 +105,11 @@ contract FrontRunningTest {
         Assert.ok(reverted, "Reveal without commitment must fail");
     }
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testFixedReward_doubleRevealBlocked() public payable {
         FixedReward reward = new FixedReward();
-        reward.depositReward(address(this), 5 ether);
-        (bool funded, ) = address(reward).call{value: 5 ether}("");
+        reward.depositReward(address(this), 0.05 ether);
+        (bool funded, ) = address(reward).call{value: 0.05 ether}("");
         Assert.ok(funded, "Treasury funding failed");
 
         bytes32 secret = keccak256(abi.encodePacked("mySecret123"));

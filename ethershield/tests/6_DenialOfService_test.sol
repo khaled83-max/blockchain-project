@@ -15,81 +15,81 @@ contract DenialOfServiceTest {
 
     // ========== VULNERABLE AUCTION ==========
 
-    /// #value: 1 ether
+    /// #value: 10000000000000000
     function testVulnerableAuction_bid() public payable {
         VulnerableAuction auction = new VulnerableAuction();
-        auction.bid{value: 1 ether}();
+        auction.bid{value: 0.01 ether}();
 
         Assert.equal(auction.highestBidder(), address(this), "Bidder not set");
-        Assert.equal(auction.highestBid(), 1 ether, "Bid amount wrong");
+        Assert.equal(auction.highestBid(), 0.01 ether, "Bid amount wrong");
     }
 
-    /// #value: 7 ether
+    /// #value: 70000000000000000
     function testVulnerableAuction_dosBricksBidding() public payable {
         VulnerableAuction auction = new VulnerableAuction();
         DoSBidder dosBidder = new DoSBidder(address(auction));
 
         // Malicious bidder takes the lead
-        dosBidder.becomeHighestBidder{value: 3 ether}();
+        dosBidder.becomeHighestBidder{value: 0.03 ether}();
         Assert.equal(auction.highestBidder(), address(dosBidder), "DoS bidder not highest");
-        Assert.equal(auction.highestBid(), 3 ether, "DoS bid amount wrong");
+        Assert.equal(auction.highestBid(), 0.03 ether, "DoS bid amount wrong");
 
         // Any honest bid must refund the DoS bidder -> receive() reverts
         bool reverted = false;
-        try auction.bid{value: 4 ether}() {
+        try auction.bid{value: 0.04 ether}() {
         } catch {
             reverted = true;
         }
 
         Assert.ok(reverted, "Honest bid blocked (VULNERABILITY)");
         Assert.equal(auction.highestBidder(), address(dosBidder), "DoS bidder still highest");
-        Assert.equal(auction.highestBid(), 3 ether, "Bid amount unchanged");
+        Assert.equal(auction.highestBid(), 0.03 ether, "Bid amount unchanged");
     }
 
     // ========== FIXED AUCTION ==========
 
-    /// #value: 1 ether
+    /// #value: 10000000000000000
     function testFixedAuction_bid() public payable {
         FixedAuction auction = new FixedAuction();
-        auction.bid{value: 1 ether}();
+        auction.bid{value: 0.01 ether}();
 
         Assert.equal(auction.highestBidder(), address(this), "Bidder not set");
-        Assert.equal(auction.highestBid(), 1 ether, "Bid amount wrong");
+        Assert.equal(auction.highestBid(), 0.01 ether, "Bid amount wrong");
     }
 
-    /// #value: 3 ether
+    /// #value: 30000000000000000
     function testFixedAuction_outbidRecordsRefund() public payable {
         FixedAuction auction = new FixedAuction();
 
         // First bid comes from this test contract
-        auction.bid{value: 1 ether}();
+        auction.bid{value: 0.01 ether}();
         // Second bid (2 ETH) outbids it
-        auction.bid{value: 2 ether}();
+        auction.bid{value: 0.02 ether}();
 
-        Assert.equal(auction.highestBid(), 2 ether, "Highest bid wrong");
-        Assert.equal(auction.pendingReturns(address(this)), 1 ether, "Refund recorded, not pushed");
+        Assert.equal(auction.highestBid(), 0.02 ether, "Highest bid wrong");
+        Assert.equal(auction.pendingReturns(address(this)), 0.01 ether, "Refund recorded, not pushed");
     }
 
-    /// #value: 7 ether
+    /// #value: 70000000000000000
     function testFixedAuction_dosBidderCannotBlockBidding() public payable {
         FixedAuction auction = new FixedAuction();
         DoSBidder dosBidder = new DoSBidder(address(auction));
 
-        dosBidder.becomeHighestBidder{value: 3 ether}();
+        dosBidder.becomeHighestBidder{value: 0.03 ether}();
         Assert.equal(auction.highestBidder(), address(dosBidder), "DoS bidder not highest");
 
         // Honest bid succeeds: the refund is only recorded, never pushed
-        auction.bid{value: 4 ether}();
+        auction.bid{value: 0.04 ether}();
 
         Assert.equal(auction.highestBidder(), address(this), "Honest bidder wins");
-        Assert.equal(auction.highestBid(), 4 ether, "New bid amount wrong");
-        Assert.equal(auction.pendingReturns(address(dosBidder)), 3 ether, "Refund owed to DoS bidder");
+        Assert.equal(auction.highestBid(), 0.04 ether, "New bid amount wrong");
+        Assert.equal(auction.pendingReturns(address(dosBidder)), 0.03 ether, "Refund owed to DoS bidder");
     }
 
-    /// #value: 4 ether
+    /// #value: 40000000000000000
     function testFixedAuction_winnerWithdrawsAfterEnd() public payable {
         FixedAuction auction = new FixedAuction();
-        auction.bid{value: 4 ether}();
+        auction.bid{value: 0.04 ether}();
 
         // Owner (this test contract) ends the auction
         auction.endAuction();
@@ -98,7 +98,7 @@ contract DenialOfServiceTest {
         auction.withdraw();
         uint256 afterBal = address(this).balance;
 
-        Assert.equal(afterBal, before + 4 ether, "Winner refunded via pull");
+        Assert.equal(afterBal, before + 0.04 ether, "Winner refunded via pull");
         Assert.equal(auction.getBalance(), 0, "Auction emptied");
     }
 }

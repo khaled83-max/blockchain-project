@@ -18,12 +18,12 @@ import "../contracts/fixed/FixedSigVault.sol";
 contract SignatureReplayTest {
     // ========== VULNERABLE SIG VAULT ==========
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testVulnerableSigVault_deposit() public payable {
         VulnerableSigVault vault = new VulnerableSigVault();
-        vault.deposit{value: 10 ether}();
+        vault.deposit{value: 0.10 ether}();
 
-        Assert.equal(vault.getBalance(), 10 ether, "Deposit failed");
+        Assert.equal(vault.getBalance(), 0.10 ether, "Deposit failed");
         Assert.equal(vault.owner(), address(this), "Owner is the deployer");
     }
 
@@ -32,7 +32,7 @@ contract SignatureReplayTest {
         bytes memory forged = abi.encodePacked(bytes32(0), bytes32(0), uint8(0));
 
         bool reverted = false;
-        try vault.withdrawWithSig(address(this), 1 ether, forged) {
+        try vault.withdrawWithSig(address(this), 0.01 ether, forged) {
         } catch {
             reverted = true;
         }
@@ -51,12 +51,12 @@ contract SignatureReplayTest {
 
     // ========== FIXED SIG VAULT ==========
 
-    /// #value: 10 ether
+    /// #value: 100000000000000000
     function testFixedSigVault_depositAndInitialNonce() public payable {
         FixedSigVault vault = new FixedSigVault();
-        vault.deposit{value: 10 ether}();
+        vault.deposit{value: 0.10 ether}();
 
-        Assert.equal(vault.getBalance(), 10 ether, "Deposit failed");
+        Assert.equal(vault.getBalance(), 0.10 ether, "Deposit failed");
         Assert.equal(vault.nonce(), 0, "Nonce starts at 0");
         Assert.equal(vault.owner(), address(this), "Owner is the deployer");
     }
@@ -67,7 +67,7 @@ contract SignatureReplayTest {
 
         // deadline = 1 (1970) -> "Signature expired" before any ecrecover
         bool reverted = false;
-        try vault.withdrawWithSig(address(this), 1 ether, 1, forged) {
+        try vault.withdrawWithSig(address(this), 0.01 ether, 1, forged) {
         } catch {
             reverted = true;
         }
@@ -81,7 +81,7 @@ contract SignatureReplayTest {
         bytes memory forged = abi.encodePacked(bytes32(0), bytes32(0), uint8(0));
         uint256 deadline = block.timestamp + 1 hours;
 
-        try vault.withdrawWithSig(address(this), 1 ether, deadline, forged) {
+        try vault.withdrawWithSig(address(this), 0.01 ether, deadline, forged) {
         } catch {}
 
         // The nonce only moves on a *valid* signature, so a captured signature
