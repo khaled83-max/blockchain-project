@@ -1,6 +1,15 @@
 # Audit Report
 
-## Local QA validation
+For detailed static analysis, see the [Slither analysis report](./SLITHER_ANALYSIS.md).
+
+## EVM Engineering Fundamentals
+
+- **Persistent state.** Checks-Effects-Interactions (CEI) validates a request, updates persistent `storage`, then makes external calls. For example, debiting a balance before sending Ether ensures that a callback sees the reduced balance.
+- **Caller identity.** `msg.sender` identifies the immediate caller, while `tx.origin` identifies the externally owned account (EOA) that initiated the transaction. Use `msg.sender` for direct access checks so an intermediary cannot inherit the initiator’s authority.
+- **Gas forwarding.** `transfer` and `send` give the recipient a fixed 2,300-gas stipend. By default, `.call{value: amount}("")` forwards most remaining gas, subject to the EVM’s 63/64 rule. The caller must check the success flag and account for callbacks.
+- **Typed signatures.** EIP-712 combines a hash of the typed message with a domain separator. Including `chainId` and `verifyingContract` in the domain binds the signature to a chain and contract. The signed message includes a nonce and deadline; the contract consumes each nonce once and rejects expired messages.
+
+## Local QA Validation
 
 | Check | Command | Result |
 | --- | --- | --- |
